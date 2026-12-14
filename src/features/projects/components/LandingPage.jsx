@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import PageHeader from '../../../shared/components/PageHeader';
+import BackupRestoreModal from '../../../shared/components/modals/BackupRestoreModal';
 import { getResumeData } from '../../knitting/utils/resumeDetection';
 
 const LandingPage = ({ onAddNewProject, onViewProjects, onContinueKnitting, onNotepad }) => {
+  const [showBackup, setShowBackup] = useState(false);
 
   // Smart greeting based on time of day
   const getGreeting = () => {
@@ -104,12 +106,19 @@ const LandingPage = ({ onAddNewProject, onViewProjects, onContinueKnitting, onNo
             </button>
           </div>
 
+          {/* Backup & Restore */}
+          <button onClick={() => setShowBackup(true)} className="btn-tertiary w-full">
+            💾 Back up & restore
+          </button>
+
           {/* Inspirational Footer */}
           <div className="text-center pt-4">
             <p className="text-xs text-wool-400">Happy knitting! 🧶</p>
           </div>
         </div>
       </div>
+
+      <BackupRestoreModal isOpen={showBackup} onClose={() => setShowBackup(false)} />
     </div>
   );
 };
