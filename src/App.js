@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import './App.css';
 import IntelliknitMVP from './features/projects/components/IntelliknitMVP';
 import WakeLockBanner from './shared/components/WakeLockBanner';
+import UpdatePrompt from './shared/components/UpdatePrompt';
 
 function App() {
   // Store wake lock reference
@@ -120,6 +121,8 @@ function App() {
   return (
     <div className="App" style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
       <IntelliknitMVP />
+
+      <UpdatePrompt />
 
       {/* Wake lock activation banner - shows when needed */}
       {showBanner && (
