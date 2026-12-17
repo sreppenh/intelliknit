@@ -9,6 +9,16 @@ import StandardModal from '../../../../shared/components/modals/StandardModal';
 import KnittingAbbreviationBar from '../../../../shared/components/KnittingAbbreviationBar';
 import { useProjectsContext } from '../../../projects/hooks/useProjectsContext'; // ✨ ADD
 import { handleSmartKeyDown } from '../../../../shared/hooks/useKnittingAbbreviations';
+import {
+    parseBriocheRowKey,
+    getBriocheRowNumbers,
+    getBriocheRowsInPattern,
+    getNextBriocheRowNumber,
+    renumberBriocheRows,
+    getBriocheStitchChangePerRepeat,
+    getBriocheRowLabel,
+    getBriocheRowSide
+} from '../../../../shared/utils/briocheUtils';
 
 
 const BriocheConfig = ({
@@ -84,7 +94,7 @@ const BriocheConfig = ({
         updateWizardData('stitchPattern', {
             pattern: 'Two-Color Brioche',
             customSequence: { rows: updatedRows },
-            rowsInPattern: String(Object.keys(updatedRows).length / 2)
+            rowsInPattern: String(getBriocheRowsInPattern(updatedRows))
         });
 
         updateWizardData('colorwork', {
@@ -96,20 +106,12 @@ const BriocheConfig = ({
     const getRowStructure = () => {
         const structure = [];
 
-        // Get all row numbers that exist
-        const rowNumbers = Object.keys(rows)
-            .map(k => parseInt(k.charAt(0)))
-            .filter(n => !isNaN(n))
-            .sort((a, b) => a - b);
-
-        // Remove duplicates
-        const uniqueRowNumbers = [...new Set(rowNumbers)];
-
-        // Generate structure for each row pair
-        uniqueRowNumbers.forEach(num => {
+        // Generate structure for each row pair (sorted numerically: 1, 2, ... 10)
+        getBriocheRowNumbers(rows).forEach(num => {
+            const side = getBriocheRowSide(num, construction);
             structure.push(
-                { key: `${num}a`, label: `Row ${num}a`, side: num % 2 === 1 ? 'RS' : 'WS', color: colorA },
-                { key: `${num}b`, label: `Row ${num}b`, side: num % 2 === 1 ? 'RS' : 'WS', color: colorB }
+                { key: `${num}a`, label: getBriocheRowLabel(num, construction, 'a'), side, color: colorA },
+                { key: `${num}b`, label: getBriocheRowLabel(num, construction, 'b'), side, color: colorB }
             );
         });
 
@@ -120,8 +122,9 @@ const BriocheConfig = ({
 
     // ===== MODAL HANDLERS =====
     const handleOpenModal = (rowKey) => {
-        // Get the row number from the key (e.g., '1a' -> '1')
-        const rowNum = parseInt(rowKey.charAt(0));
+        // Get the row number from the key (e.g., '10a' -> 10)
+        const rowNum = parseBriocheRowKey(rowKey)?.rowNumber;
+        if (!rowNum) return;
         setEditingRowKey(rowNum);
 
         // Load both rows in the pair
@@ -178,10 +181,7 @@ const BriocheConfig = ({
         if (!pairRow) return;
 
         // Find the next row number
-        const existingRowNumbers = Object.keys(rows)
-            .map(k => parseInt(k.charAt(0)))
-            .filter(n => !isNaN(n));
-        const nextRowNum = Math.max(...existingRowNumbers, 0) + 1;
+        const nextRowNum = getNextBriocheRowNumber(rows);
 
         // Add both rows of the pair
         const updatedRows = {
@@ -197,12 +197,15 @@ const BriocheConfig = ({
 
     const handleDeleteRow = (rowKey) => {
         // Get the row number
-        const rowNum = parseInt(rowKey.charAt(0));
+        const rowNum = parseBriocheRowKey(rowKey)?.rowNumber;
+        if (!rowNum) return;
 
-        // Remove both a and b rows for this number
-        const updatedRows = { ...rows };
-        delete updatedRows[`${rowNum}a`];
-        delete updatedRows[`${rowNum}b`];
+        // Remove both a and b rows for this number, then close the gap
+        // so the pattern stays 1..n (a gap would skip a row while knitting)
+        const withoutPair = { ...rows };
+        delete withoutPair[`${rowNum}a`];
+        delete withoutPair[`${rowNum}b`];
+        const updatedRows = renumberBriocheRows(withoutPair);
 
         setRows(updatedRows);
 
@@ -210,12 +213,7 @@ const BriocheConfig = ({
         saveCompleteData(updatedRows);
     };
 
-    const getNextRowNumber = () => {
-        const existingRowNumbers = Object.keys(rows)
-            .map(k => parseInt(k.charAt(0)))
-            .filter(n => !isNaN(n));
-        return existingRowNumbers.length > 0 ? Math.max(...existingRowNumbers) + 1 : 1;
-    };
+    const getNextRowNumber = () => getNextBriocheRowNumber(rows);
 
     const handleAddNewRow = () => {
         const nextNum = getNextRowNumber();
@@ -247,20 +245,17 @@ const BriocheConfig = ({
     const rowDef1b = rowStructure.find(r => r.key === `${currentRowNum}b`);
 
 
-    const calculateNetChange = () => {
-        const rowNumbers = [...new Set(Object.keys(rows).map(k => parseInt(k.charAt(0))))].filter(n => !isNaN(n));
-        return rowNumbers.reduce((sum, num) => {
-            return sum + (rows[`${num}a`]?.stitchChange || 0);
-        }, 0);
-    };
+    const calculateNetChange = () => getBriocheStitchChangePerRepeat(rows);
 
-    const getRowSide = (side) => {
-        if (construction === 'round') return 'Round';
-        return side;
-    };
+    const rowCount = getBriocheRowsInPattern(rows);
 
-    // Get current editing row definition for modal title
-    const currentRowDef = rowStructure.find(r => r.key === editingRowKey);
+    // Modal pass label, e.g. "Row 3a (RS, Color A)" or "Round 3a (Color A)"
+    const getPassLabel = (pass, colorLetter) => {
+        const terms = getConstructionTerms(construction);
+        const side = getBriocheRowSide(currentRowNum, construction);
+        const details = [side, colorLetter ? `Color ${colorLetter}` : null].filter(Boolean).join(', ');
+        return `${terms.Row} ${currentRowNum}${pass}${details ? ` (${details})` : ''}`;
+    };
 
     return (
         <div className="stack-lg">
@@ -312,7 +307,7 @@ const BriocheConfig = ({
                 <div className="space-y-2 mb-4">
                     {/* Group rows by pairs */}
                     {(() => {
-                        const rowNumbers = [...new Set(rowStructure.map(r => parseInt(r.key.charAt(0))))];
+                        const rowNumbers = getBriocheRowNumbers(rows);
 
                         return rowNumbers.map(rowNum => {
                             const rowA = rows[`${rowNum}a`];
@@ -330,7 +325,7 @@ const BriocheConfig = ({
                                     <div className="flex items-center justify-between gap-3">
                                         <div className="flex items-center gap-3">
                                             <div className="text-sm font-medium text-wool-600">
-                                                Row {rowNum} ({rowDefA?.side || 'RS'})
+                                                {getBriocheRowLabel(rowNum, construction)}
                                             </div>
                                             {/* Stitch change badge - only show if non-zero */}
                                             {stitchChange !== 0 && (
@@ -347,14 +342,14 @@ const BriocheConfig = ({
                                             <button
                                                 onClick={() => handleOpenModal(`${rowNum}a`)}
                                                 className="text-sm text-sage-600 hover:text-sage-700 font-medium"
-                                                aria-label={`Add Row ${rowNum}`}
+                                                aria-label={`Edit ${terms.Row} ${rowNum}`}
                                             >
                                                 ✏️
                                             </button>
                                             <button
                                                 onClick={() => handleCopyRow(`${rowNum}a`)}
                                                 className="text-sm text-sage-600 hover:text-sage-700 font-medium"
-                                                aria-label={`Copy Row ${rowNum}`}
+                                                aria-label={`Copy ${terms.Row} ${rowNum}`}
                                             >
                                                 📋
                                             </button>
@@ -363,7 +358,7 @@ const BriocheConfig = ({
                                                 <button
                                                     onClick={() => handleDeleteRow(`${rowNum}a`)}
                                                     className="text-sm text-red-600 hover:text-red-700 font-medium"
-                                                    aria-label={`Delete Row ${rowNum}`}
+                                                    aria-label={`Delete ${terms.Row} ${rowNum}`}
                                                 >
                                                     🗑️
                                                 </button>
@@ -415,7 +410,7 @@ const BriocheConfig = ({
                 <div className="mt-3 p-3 bg-sage-50 border border-sage-200 rounded-lg">
                     <div className="text-sm text-center">
                         <span className="text-wool-700 font-medium">
-                            {rowStructure.length / 2} {rowStructure.length === 2 ? terms.row : terms.rows} in pattern
+                            {rowCount} {rowCount === 1 ? terms.row : terms.rows} in pattern
                         </span>
                         {calculateNetChange() !== 0 && (
                             <span className={`ml-2 font-semibold ${calculateNetChange() > 0 ? 'text-green-700' : 'text-red-700'
@@ -439,7 +434,7 @@ const BriocheConfig = ({
                     <div>• brk1 = brioche knit (consumes 2 sts, makes 1)</div>
                     <div>• brp1 = brioche purl (consumes 2 sts, makes 1)</div>
                     <div>• sl1yo = slip 1 with yarn over (consumes 1 st, makes 2)</div>
-                    <div>• Each row alternates between the two colors</div>
+                    <div>• Each {terms.row} is worked twice: once in each color</div>
                 </div>
             </div>
 
@@ -447,7 +442,7 @@ const BriocheConfig = ({
             <StandardModal
                 isOpen={showModal}
                 onClose={handleCloseModal}
-                title={`Add Row ${currentRowNum}`}
+                title={`${terms.Row} ${currentRowNum}`}
                 category="complex"
                 colorScheme="sage"
             >
@@ -455,7 +450,7 @@ const BriocheConfig = ({
                     {/* Row A Instruction */}
                     <div>
                         <label className="form-label">
-                            Row {currentRowNum}a ({rowDef1a?.side || 'RS'}, Color {colorA?.letter})
+                            {getPassLabel('a', colorA?.letter)}
                         </label>
                         {rowDef1a?.color && (
                             <div className="flex items-center gap-2 mb-2 text-xs text-yarn-600">
@@ -490,7 +485,7 @@ const BriocheConfig = ({
                     {/* Row B Instruction */}
                     <div>
                         <label className="form-label">
-                            Row {currentRowNum}b ({rowDef1b?.side || 'RS'}, Color {colorB?.letter})
+                            {getPassLabel('b', colorB?.letter)}
                         </label>
                         {rowDef1b?.color && (
                             <div className="flex items-center gap-2 mb-2 text-xs text-yarn-600">
@@ -524,7 +519,7 @@ const BriocheConfig = ({
                     {/* Net Stitch Change - Single input for the pair */}
                     <div>
                         <label className="form-label">
-                            Net Stitch Change (for both rows)
+                            Net Stitch Change (for both passes)
                         </label>
                         <IncrementInput
                             value={tempStitchChange}
@@ -536,7 +531,7 @@ const BriocheConfig = ({
                             allowNegative={true}
                         />
                         <p className="text-xs text-wool-500 mt-1">
-                            Stitches gained (+) or lost (-) across both rows of this pair. Use 0 for no change.
+                            Stitches gained (+) or lost (-) across both passes ({currentRowNum}a and {currentRowNum}b). Use 0 for no change.
                         </p>
                     </div>
 

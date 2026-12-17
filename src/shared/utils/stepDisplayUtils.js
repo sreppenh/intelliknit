@@ -19,6 +19,17 @@ import {
 // ✅ ADD THIS IMPORT
 import { getStepProgressState, PROGRESS_STATUS } from './progressTracking';
 
+// ===== SMALL FORMATTERS =====
+
+/**
+ * "1 repeat", "3 repeats", "1 color repeat", "2 Stripe repeats"
+ */
+export const formatRepeatCount = (value, kind = '') => {
+    const count = parseInt(value, 10);
+    const noun = count === 1 ? 'repeat' : 'repeats';
+    return `${value} ${kind ? `${kind} ` : ''}${noun}`;
+};
+
 // ===== PATTERN CONFIGURATION =====
 
 const PATTERN_CONFIG = {
@@ -326,9 +337,9 @@ export const getStepDurationDisplay = (step) => {
             const referenceText = duration.reference ? ` from ${duration.reference}` : '';
             return `${duration.value} ${duration.units}${referenceText}`;
         case 'repeats':
-            return `${duration.value} repeats`;
+            return formatRepeatCount(duration.value);
         case 'color_repeats':
-            return `${duration.value} color repeats`;
+            return formatRepeatCount(duration.value, 'color');
         case 'stitches':
             return `${duration.value || 'all'} stitches`;
         default:

@@ -7,6 +7,8 @@ import { generateMarkerInstructionPreview } from './markerInstructionUtils';
 import { getAdjustedColorRow, getAdjustedPatternRow } from './progressTracking';
 import { getCastOnDisplayName, getBindOffDisplayName } from './constants';  // ✅ ADD THIS
 import { getYarnByLetter } from './colorworkDisplayUtils';
+import { getBriochePatternRowNumber } from './briocheUtils';
+import { getConstructionTerms } from './ConstructionTerminology';
 import { getCurrentSide, generatePatternInstruction } from './sideIntelligence';
 
 /**
@@ -199,9 +201,9 @@ function getTwoColorBriocheInstruction(step, currentRow, construction, project) 
         };
     }
 
-    // ✅ FIX ISSUE 2: Calculate which pattern row we're on using modulo
-    const rowsInPattern = parseInt(stitchPattern.rowsInPattern) || Math.max(...Object.keys(rows).map(key => parseInt(key.charAt(0))));
-    const patternRow = ((currentRow - 1) % rowsInPattern) + 1;
+    // Which pattern row we're on, wrapping on repeats (works past row 9)
+    const patternRow = getBriochePatternRowNumber(rows, currentRow);
+    const rowTerm = getConstructionTerms(construction).Row;
 
     // Get both 'a' and 'b' instructions for this PATTERN row (not current row)
     const rowKeyA = `${patternRow}a`;
@@ -243,10 +245,10 @@ function getTwoColorBriocheInstruction(step, currentRow, construction, project) 
 
     // Format the combined instruction with visual separation and stitch tracking
     const combinedInstruction = [
-        `Row ${currentRow}a - Color ${colorLabelA}:`,
+        `${rowTerm} ${currentRow}a - Color ${colorLabelA}:`,
         formatWithStitchChange(instructionA, stitchChangeA),
         '',  // Blank line for separation
-        `Row ${currentRow}b - Color ${colorLabelB}:`,
+        `${rowTerm} ${currentRow}b - Color ${colorLabelB}:`,
         formatWithStitchChange(instructionB, stitchChangeB)
     ].join('\n');
 

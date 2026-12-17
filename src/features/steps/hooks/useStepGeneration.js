@@ -21,7 +21,7 @@ const getDurationText = (wizardData, construction, currentStitches = 0) => {
     case 'until_length':
       return ` until piece measures ${duration.value} ${duration.units}`;
     case 'repeats':
-      return ` for ${duration.value} repeats`;
+      return ` for ${duration.value} ${parseInt(duration.value, 10) === 1 ? 'repeat' : 'repeats'}`;
     case 'target_repeats':
       console.log('🔍 CONDITION CHECK:', {
         hasTargetStitches: !!duration.targetStitches,

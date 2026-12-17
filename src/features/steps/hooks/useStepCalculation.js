@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { getBriocheRowNumbers, calculateBriocheStitchesAfterRows } from '../../../shared/utils/briocheUtils';
 import PatternDetector, { PATTERN_TYPES } from '../../../shared/utils/PatternDetector';
 import PatternCalculator from '../../../shared/utils/PatternCalculator';
 import { AdvancedPatternCalculator } from '../../../shared/utils/AdvancedPatternCalculator';
@@ -222,30 +223,26 @@ export const useStepCalculation = () => {
           const isObject = !Array.isArray(rows);
 
           if (isObject && wizardData.stitchPattern.pattern === 'Two-Color Brioche') {
-            // Two-Color Brioche: pairs of rows (1a, 1b), (2a, 2b)
-            for (let i = 0; i < totalRows; i++) {
-              const pairIndex = Math.floor(i / 2) + 1;
-              const isFirstInPair = i % 2 === 0;
-              const rowKey = `${pairIndex}${isFirstInPair ? 'a' : 'b'}`;
-              const row = rows[rowKey];
+            // Two-Color Brioche: one row = one a+b pair (20 rows = 40 passes),
+            // wrapping around the pattern; walk each pass so mid-pattern
+            // decreases and stitchesRemaining are respected
+            const rowNumbers = getBriocheRowNumbers(rows);
+            for (let i = 0; i < totalRows && rowNumbers.length > 0; i++) {
+              const patternRowNumber = rowNumbers[i % rowNumbers.length];
+              const endingStitchesForRow = calculateBriocheStitchesAfterRows(
+                { [`${patternRowNumber}a`]: rows[`${patternRowNumber}a`], [`${patternRowNumber}b`]: rows[`${patternRowNumber}b`] },
+                runningStitches,
+                1
+              );
 
-              if (row) {
-                let endingStitchesForRow;
-                // PRIORITY: Use stitchesRemaining if provided
-                if (row.stitchesRemaining !== null && row.stitchesRemaining !== undefined) {
-                  endingStitchesForRow = row.stitchesRemaining;
-                } else {
-                  endingStitchesForRow = runningStitches + (row.stitchChange || 0);
-                }
+              calculatedRows.push({
+                rowNumber: i + 1,
+                instruction: [rows[`${patternRowNumber}a`]?.instruction, rows[`${patternRowNumber}b`]?.instruction]
+                  .filter(Boolean).join(' / '),
+                stitches: endingStitchesForRow
+              });
 
-                calculatedRows.push({
-                  rowNumber: i + 1,
-                  instruction: row.instruction || '',
-                  stitches: endingStitchesForRow
-                });
-
-                runningStitches = endingStitchesForRow;
-              }
+              runningStitches = endingStitchesForRow;
             }
           } else {
             // Custom pattern: simple array structure
@@ -496,7 +493,7 @@ function generateInstructionForDetection(wizardData) {
   } else if (wizardData.duration.type === 'until_length') {
     return `${pattern} until piece measures ${wizardData.duration.value} ${wizardData.duration.units}`;
   } else if (wizardData.duration.type === 'repeats') {
-    return `${pattern} for ${wizardData.duration.value} repeats`;
+    return `${pattern} for ${wizardData.duration.value} ${parseInt(wizardData.duration.value, 10) === 1 ? 'repeat' : 'repeats'}`;
   } else if (wizardData.duration.type === 'target_repeats') {
     return `${pattern} until ${wizardData.duration.targetStitches} stitches`;
   } else {

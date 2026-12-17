@@ -14,6 +14,7 @@ import { formatReadableInstruction } from '../../../../shared/utils/stepDescript
 import IntelliKnitLogger from '../../../../shared/utils/ConsoleLogging';
 import markerArrayUtils from '../../../../shared/utils/markerArrayUtils';
 import { getAdjustedColorRow } from '../../../../shared/utils/progressTracking';
+import { getBriocheRowsInPattern, calculateBriocheStitchesAfterRows } from '../../../../shared/utils/briocheUtils';
 
 // Gauge utilities
 import {
@@ -214,11 +215,10 @@ function isTwoColorBrioche(step) {
         const hasTwoColorStructure = rowKeys.some(key => key.endsWith('a') || key.endsWith('b'));
 
         if (hasTwoColorStructure) {
-            // Count unique row numbers (1a and 1b = 1 row)
-            const uniqueRows = new Set(rowKeys.map(key => parseInt(key.charAt(0))));
+            // Count unique row numbers (1a and 1b = 1 row; works past row 9)
             return {
                 isBrioche: true,
-                actualRows: uniqueRows.size
+                actualRows: getBriocheRowsInPattern(rows)
             };
         }
     }
@@ -585,26 +585,8 @@ const KnittingStepCounter = ({
             const rows = stitchPattern.customSequence.rows;
             const startingStitches = step.startingStitches || 0;
 
-            // Get pattern length (number of unique row numbers, not counting a/b)
-            const rowsInPattern = parseInt(stitchPattern.rowsInPattern) ||
-                Math.max(...Object.keys(rows).map(key => parseInt(key.charAt(0))));
-
-            // Calculate stitch count by accumulating changes up to current row
-            let currentStitches = startingStitches;
-
-            for (let i = 1; i <= row; i++) {
-                const patternRow = ((i - 1) % rowsInPattern) + 1;
-                const rowKeyA = `${patternRow}a`;
-                const rowKeyB = `${patternRow}b`;
-
-                const stitchChangeA = rows[rowKeyA]?.stitchChange || 0;
-                const stitchChangeB = rows[rowKeyB]?.stitchChange || 0;
-
-                // Both 'a' and 'b' rows happen in the same row number
-                currentStitches += (stitchChangeA + stitchChangeB);
-            }
-
-            return currentStitches;
+            // Walk row by row (a then b pass), wrapping on repeats
+            return calculateBriocheStitchesAfterRows(rows, startingStitches, row);
         }
 
         // ✅ FIX: Handle Custom - Description Entry (no customSequence)

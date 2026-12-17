@@ -6,12 +6,13 @@
  * Companion to stepDisplayUtils.js and stepCreationUtils.js
  * Generates human-friendly descriptions and contextual notes for step display.
  */
-import { getStepPatternName, getStepMethodDisplay, getStepType, requiresAdvancedPatternEdit } from './stepDisplayUtils'; import { formatKnittingInstruction } from './knittingNotation';
+import { getStepPatternName, getStepMethodDisplay, getStepType, requiresAdvancedPatternEdit, formatRepeatCount } from './stepDisplayUtils'; import { formatKnittingInstruction } from './knittingNotation';
 import { PhaseCalculationService } from './PhaseCalculationService';
 import { getCorrectDurationDisplay } from './gaugeUtils';
 import { generateMarkerInstructionPreview } from './markerInstructionUtils';
 import { calculateRowsFromDistance } from './gaugeUtils';
 import { getConstructionTerms } from './ConstructionTerminology';
+import { getBriocheRowsInPattern, getSortedBriocheRowKeys } from './briocheUtils';
 import { getYarnByLetter } from './colorworkDisplayUtils';
 import { getCastOnDisplayName } from './constants';
 
@@ -371,19 +372,25 @@ const getMarledStripeSequenceDisplay = (step, project) => {
  * Generate brioche-specific description
  */
 const getBriocheDescription = (step, duration) => {
-    const rowsInPattern = step.wizardConfig?.stitchPattern?.rowsInPattern;
+    const stitchPattern = step.wizardConfig?.stitchPattern;
+    const isTwoColor = stitchPattern?.pattern === 'Two-Color Brioche';
+    // Two-color: count row pairs from the actual rows (works past row 9)
+    const rowsInPattern = isTwoColor && stitchPattern?.customSequence?.rows
+        ? getBriocheRowsInPattern(stitchPattern.customSequence.rows)
+        : stitchPattern?.rowsInPattern;
     const construction = step.construction || 'flat';
     const terms = getConstructionTerms(construction);
+    const patternLabel = isTwoColor ? 'two-color brioche' : 'brioche';
 
     if (duration && rowsInPattern) {
-        return `Work ${duration} of ${rowsInPattern}-${terms.row} two-color brioche pattern`;
+        return `Work ${duration} of ${rowsInPattern}-${terms.row} ${patternLabel} pattern`;
     }
 
     if (duration) {
-        return `Work ${duration} of two-color brioche pattern`;
+        return `Work ${duration} of ${patternLabel} pattern`;
     }
 
-    return 'Work two-color brioche pattern';
+    return `Work ${patternLabel} pattern`;
 };
 
 
@@ -508,7 +515,8 @@ export const getContextualConfigNotes = (step) => {
         const rowsInPattern = step.wizardConfig?.stitchPattern?.rowsInPattern;
         if (rowsInPattern && parseInt(rowsInPattern) > 4) {
             // Only show for complex patterns
-            notes.push(`${duration.value} repeats of ${rowsInPattern}-row pattern`);
+            const patternTerms = getConstructionTerms(step.construction || 'flat');
+            notes.push(`${formatRepeatCount(duration.value)} of ${rowsInPattern}-${patternTerms.row} pattern`);
         }
     }
 
@@ -1198,13 +1206,15 @@ const getBriocheRowInstructions = (step, project) => {
         return '';
     };
 
-    const rowKeys = Object.keys(rows).sort();
+    // Numeric order (1a, 1b, ... 10a, 10b), construction-aware Row/Round
+    const rowTerm = getConstructionTerms(step.construction || 'flat').Row;
+    const rowKeys = getSortedBriocheRowKeys(rows);
     const instructions = rowKeys
         .map(key => {
             const instruction = rows[key]?.instruction;
             if (!instruction) return null;
             const colorLabel = getColorForRow(key);
-            return `Row ${key}${colorLabel ? ` (${colorLabel})` : ''}: ${instruction}`;
+            return `${rowTerm} ${key}${colorLabel ? ` (${colorLabel})` : ''}: ${instruction}`;
         })
         .filter(Boolean);
 
