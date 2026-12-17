@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Check, RotateCcw, Lock } from 'lucide-react';
 import { useRowCounter } from '../../hooks/useRowCounter';
-import { getRowInstruction, getStepType } from '../../../../shared/utils/KnittingInstructionService';
+import { getRowInstruction, getStepType, getTwoColorBriocheInstruction } from '../../../../shared/utils/KnittingInstructionService';
 import {
     getCurrentSide,
     getStepStartingSide,
@@ -14,6 +14,7 @@ import { formatReadableInstruction } from '../../../../shared/utils/stepDescript
 import IntelliKnitLogger from '../../../../shared/utils/ConsoleLogging';
 import markerArrayUtils from '../../../../shared/utils/markerArrayUtils';
 import { getAdjustedColorRow } from '../../../../shared/utils/progressTracking';
+import { getBriocheRowsInPattern, calculateBriocheStitchesAfterRows } from '../../../../shared/utils/briocheUtils';
 
 // Gauge utilities
 import {
@@ -214,11 +215,10 @@ function isTwoColorBrioche(step) {
         const hasTwoColorStructure = rowKeys.some(key => key.endsWith('a') || key.endsWith('b'));
 
         if (hasTwoColorStructure) {
-            // Count unique row numbers (1a and 1b = 1 row)
-            const uniqueRows = new Set(rowKeys.map(key => parseInt(key.charAt(0))));
+            // Count unique row numbers (1a and 1b = 1 row; works past row 9)
             return {
                 isBrioche: true,
-                actualRows: uniqueRows.size
+                actualRows: getBriocheRowsInPattern(rows)
             };
         }
     }
@@ -257,7 +257,12 @@ const KnittingStepCounter = ({
         isNotepadMode,
         updateProject  // ✨ NEW: Pass updateProject function
     );
-    const { currentRow, stitchCount, incrementRow, decrementRow, updateStitchCount } = rowCounter;
+    const { currentRow, stitchCount, incrementRow, decrementRow, updateStitchCount,
+        briochePass, advanceBriochePass, retreatBriochePass } = rowCounter;
+
+    // Two-color brioche is counted one pass at a time: 1a, 1b, 2a, 2b...
+    const isBriocheStep = isTwoColorBrioche(step).isBrioche;
+    const canGoBack = currentRow > 1 || (isBriocheStep && briochePass === 'b');
 
     // Side tracking hook
     const sideTracking = useSideTracking(project?.id, component?.id, navigation.currentStep, step, component);
@@ -292,6 +297,15 @@ const KnittingStepCounter = ({
             return;
         }
 
+        // Brioche 'a' pass: move to the 'b' pass of the same row
+        if (isBriocheStep && briochePass === 'a' && stepType !== 'single_action') {
+            advanceBriochePass(project);
+            return;
+        }
+
+        // Brioche 'b' pass (not the last row): move to the next row's 'a' pass
+        const advance = () => (isBriocheStep ? advanceBriochePass(project) : incrementRow(project));
+
         if (stepType === 'fixed_multi_row') {
             if (isNotepadMode && currentRow === totalRows) {
                 handleStepComplete();
@@ -301,25 +315,29 @@ const KnittingStepCounter = ({
                 handleAutoAdvanceToNextStep();
                 return;
             } else {
-                incrementRow(project);
+                advance();
             }
         } else if (stepType === 'length_based') {
-            incrementRow(project);
+            advance();
         } else {
-            incrementRow(project);
+            advance();
         }
     };
 
     // Modified decrement handler with animation
     const handleRowDecrementWithFeedback = () => {
         if (isStepLocked) return;
-        if (currentRow > 1) {
+        if (canGoBack) {
             // Trigger animation
             setAnimationDirection('down');
             setIsAnimating(true);
             setTimeout(() => setIsAnimating(false), 400);
 
-            decrementRow(project);
+            if (isBriocheStep) {
+                retreatBriochePass(project);
+            } else {
+                decrementRow(project);
+            }
         }
     };
 
@@ -585,26 +603,8 @@ const KnittingStepCounter = ({
             const rows = stitchPattern.customSequence.rows;
             const startingStitches = step.startingStitches || 0;
 
-            // Get pattern length (number of unique row numbers, not counting a/b)
-            const rowsInPattern = parseInt(stitchPattern.rowsInPattern) ||
-                Math.max(...Object.keys(rows).map(key => parseInt(key.charAt(0))));
-
-            // Calculate stitch count by accumulating changes up to current row
-            let currentStitches = startingStitches;
-
-            for (let i = 1; i <= row; i++) {
-                const patternRow = ((i - 1) % rowsInPattern) + 1;
-                const rowKeyA = `${patternRow}a`;
-                const rowKeyB = `${patternRow}b`;
-
-                const stitchChangeA = rows[rowKeyA]?.stitchChange || 0;
-                const stitchChangeB = rows[rowKeyB]?.stitchChange || 0;
-
-                // Both 'a' and 'b' rows happen in the same row number
-                currentStitches += (stitchChangeA + stitchChangeB);
-            }
-
-            return currentStitches;
+            // Walk row by row (a then b pass), wrapping on repeats
+            return calculateBriocheStitchesAfterRows(rows, startingStitches, row);
         }
 
         // ✅ FIX: Handle Custom - Description Entry (no customSequence)
@@ -809,6 +809,11 @@ const KnittingStepCounter = ({
     const getCurrentInstruction = () => {
         try {
             const stitchPattern = step.wizardConfig?.stitchPattern || step.advancedWizardConfig?.stitchPattern;
+
+            // Two-color brioche: show only the current pass (a or b) and its color
+            if (isBriocheStep) {
+                return getTwoColorBriocheInstruction(step, currentRow, construction, project, briochePass);
+            }
 
             // ✅ FIX: Check for Custom pattern's customSequence.rows FIRST
             if (stitchPattern?.pattern === 'Custom' && stitchPattern?.customSequence?.rows) {
@@ -1121,9 +1126,11 @@ const KnittingStepCounter = ({
             return '';
         }
 
+        // Two-color brioche shows the pass: "Round 3a of 20"
+        const rowLabel = isBriocheStep ? `${currentRow}${briochePass}` : `${currentRow}`;
         let rowText = stepType === 'fixed_multi_row'
-            ? `${rowTerm} ${currentRow} of ${totalRows}`
-            : `${rowTerm} ${currentRow}`;
+            ? `${rowTerm} ${rowLabel} of ${totalRows}`
+            : `${rowTerm} ${rowLabel}`;
 
         if (useSideIntelligence && construction === 'flat' && currentSide) {
             // ✅ Add sun BEFORE for RS, moon AFTER for WS
@@ -1229,7 +1236,7 @@ const KnittingStepCounter = ({
                             {/* Back Button - Smaller but still accessible */}
                             <button
                                 onClick={handleRowDecrementWithFeedback}
-                                disabled={currentRow <= 1 || isStepLocked}
+                                disabled={!canGoBack || isStepLocked}
                                 className="p-4 rounded-full bg-orange-100 hover:bg-orange-200 active:bg-orange-300 active:scale-95 disabled:bg-gray-100 disabled:text-gray-400 text-orange-600 hover:text-orange-700 transition-all duration-150 disabled:cursor-not-allowed shadow-sm hover:shadow-md"
                             >
                                 <RotateCcw size={20} strokeWidth={2.5} />

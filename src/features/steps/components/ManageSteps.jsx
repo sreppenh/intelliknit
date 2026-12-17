@@ -1,6 +1,7 @@
 // src/features/steps/components/ManageSteps.jsx
 import React, { useState } from 'react';
 import { useProjectsContext } from '../../projects/hooks/useProjectsContext';
+import { useStepCalculation } from '../hooks/useStepCalculation';
 import StepWizard from './StepWizard';
 import ComponentEndingWizard from './ComponentEndingWizard';
 import PageHeader from '../../../shared/components/PageHeader';
@@ -41,6 +42,7 @@ import CascadingEditWarningModal from '../../../shared/components/modals/Cascadi
 const ManageSteps = ({ componentIndex, onBack, onStartKnitting, onGoToLanding, onChangeTab, mode = 'project' }) => {
   // ===== STATE MANAGEMENT =====
   const { currentProject, dispatch } = useProjectsContext();
+  const { calculateEffect } = useStepCalculation();
   const [isEditing, setIsEditing] = useState(false);
   const [editingStepIndex, setEditingStepIndex] = useState(null);
   const [editMode, setEditMode] = useState(null); // 'pattern' | 'configuration' | 'rowByRow' | null
@@ -400,12 +402,45 @@ const ManageSteps = ({ componentIndex, onBack, onStartKnitting, onGoToLanding, o
     event.stopPropagation();
     const step = component.steps[stepIndex];
 
+    // The copy is added at the end, so it starts where the last step ends
+    const lastStep = component.steps[component.steps.length - 1];
+    const newStartingStitches = lastStep?.endingStitches ?? step.startingStitches ?? 0;
+    const startingStitchesChanged = newStartingStitches !== step.startingStitches;
+    const hasShaping = step.wizardConfig?.hasShaping || step.advancedWizardConfig?.hasShaping;
+
     // Deep clone the step with a new ID and reset completion
-    const copiedStep = {
+    let copiedStep = {
       ...step,
       id: crypto.randomUUID(),
       completed: false
     };
+
+    if (startingStitchesChanged && step.wizardConfig && !hasShaping) {
+      // Recalculate row by row from the new starting stitches, the same way
+      // the step wizard does when a step is saved
+      const construction = step.construction || component.construction || 'flat';
+      const effect = calculateEffect(step.wizardConfig, newStartingStitches, construction);
+
+      if (effect?.success) {
+        copiedStep = {
+          ...copiedStep,
+          startingStitches: newStartingStitches,
+          endingStitches: effect.endingStitches,
+          expectedStitches: effect.endingStitches,
+          totalRows: effect.totalRows ?? copiedStep.totalRows,
+          calculatedRows: effect.calculatedRows || effect.calculation?.rows || effect.rows || copiedStep.calculatedRows
+        };
+      }
+    } else if (startingStitchesChanged && hasShaping) {
+      // Shaping steps store stitch math calculated for their original
+      // starting count, so it can't be safely re-run here
+      window.alert(
+        `This step's shaping was set up for ${step.startingStitches} stitches, ` +
+        `but the copy starts at ${newStartingStitches}. ` +
+        `Please edit the copied step's shaping so the stitch counts are correct.`
+      );
+      copiedStep = { ...copiedStep, startingStitches: newStartingStitches };
+    }
 
     // Dispatch the COPY_STEP action
     dispatch({

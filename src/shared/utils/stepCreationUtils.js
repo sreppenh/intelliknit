@@ -215,7 +215,7 @@ const generatePatternDescription = (patternData) => {
     if (patternData.duration?.type === 'rows' && patternData.duration?.value) {
         description += ` for ${patternData.duration.value} rows`;
     } else if (patternData.duration?.type === 'repeats' && patternData.duration?.value) {
-        description += ` for ${patternData.duration.value} repeats`;
+        description += ` for ${patternData.duration.value} ${parseInt(patternData.duration.value, 10) === 1 ? 'repeat' : 'repeats'}`;
     } else if (patternData.duration?.type === 'length') {
         description += ` for ${patternData.duration.value} ${patternData.duration.units}`;
     }

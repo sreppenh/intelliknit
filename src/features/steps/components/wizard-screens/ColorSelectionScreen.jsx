@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { getSortedYarnLetters } from '../../../../shared/utils/colorworkDisplayUtils';
 import useYarnManager from '../../../../shared/hooks/useYarnManager';
+import { getMostRecentBriocheColors } from '../../../../shared/utils/briocheUtils';
 
 const ColorSelectionScreen = ({
     wizardData,
@@ -113,7 +114,17 @@ const ColorSelectionScreen = ({
                 <button
                     onClick={() => {
                         setColorChoice('two-color-brioche');
-                        setSelectedLetters([]);
+                        // Default to the colors from the most recent two-color
+                        // brioche step in this component (still changeable)
+                        const previousColors = getMostRecentBriocheColors(component?.steps);
+                        const yarnLetters = yarns.map(y => y.letter);
+                        if (previousColors &&
+                            yarnLetters.includes(previousColors.rowAColor) &&
+                            yarnLetters.includes(previousColors.rowBColor)) {
+                            setSelectedLetters([previousColors.rowAColor, previousColors.rowBColor]);
+                        } else {
+                            setSelectedLetters([]);
+                        }
                     }}
                     className={`card-selectable ${colorChoice === 'two-color-brioche' ? 'card-selectable-selected' : ''}`}
                 >

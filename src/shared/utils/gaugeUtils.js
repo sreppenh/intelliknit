@@ -448,7 +448,7 @@ export const getCorrectDurationDisplay = (step, project) => {
                 colorTypeName = colorTypeName.slice(0, -1);
             }
 
-            return `${duration.value} ${colorTypeName} repeats`;
+            return `${duration.value} ${colorTypeName} ${parseInt(duration.value, 10) === 1 ? 'repeat' : 'repeats'}`;
 
         case 'stitches':
             return `${duration.value || 'all'} stitches`;
