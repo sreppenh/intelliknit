@@ -188,7 +188,7 @@ function isTwoColorBrioche(step) {
  * Get 2-color brioche instruction for current row
  * Returns both 'a' and 'b' instructions together with running stitch totals
  */
-function getTwoColorBriocheInstruction(step, currentRow, construction, project) {
+export function getTwoColorBriocheInstruction(step, currentRow, construction, project, pass = null) {
     const stitchPattern = step.wizardConfig?.stitchPattern || step.advancedWizardConfig?.stitchPattern;
     const rows = stitchPattern?.customSequence?.rows;
 
@@ -242,6 +242,23 @@ function getTwoColorBriocheInstruction(step, currentRow, construction, project) 
         const sign = stitchChange > 0 ? '+' : '';
         return `${instruction} (${sign}${stitchChange} sts)`;
     };
+
+    // One pass at a time (knitting counter): show just that pass and its color
+    if (pass === 'a' || pass === 'b') {
+        const isA = pass === 'a';
+        return {
+            instruction: [
+                `Color ${isA ? colorLabelA : colorLabelB}:`,
+                formatWithStitchChange(isA ? instructionA : instructionB, isA ? stitchChangeA : stitchChangeB)
+            ].join('\n'),
+            isSupported: true,
+            needsHelp: true,
+            helpTopic: 'brioche_help',
+            isBrioche: true,
+            briochePass: pass,
+            briocheColorLetter: isA ? colorForRowA?.letter : colorForRowB?.letter
+        };
+    }
 
     // Format the combined instruction with visual separation and stitch tracking
     const combinedInstruction = [

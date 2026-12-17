@@ -16,6 +16,7 @@ export const useRowCounter = (projectId, componentId, stepIndex, step, isNotepad
 
     const getDefaultState = () => ({
         currentRow: 1,
+        briochePass: 'a', // two-color brioche only: 'a' or 'b' pass of the current row
         stitchCount: step.startingStitches || 0,
         lastUpdated: Date.now()
     });
@@ -115,8 +116,33 @@ export const useRowCounter = (projectId, componentId, stepIndex, step, isNotepad
         updateState(prev => ({
             ...prev,
             currentRow: newRow,
+            briochePass: 'a', // jumping to a row always starts on its 'a' pass
             lastUpdated: Date.now()
         }), currentProject);
+    }, [updateState]);
+
+    // ===== TWO-COLOR BRIOCHE PASSES =====
+    // Each brioche row is worked twice: 1a, 1b, 2a, 2b...
+    // The row number stays the same across a pair; only the pass changes.
+
+    // Forward one pass: 'a' -> 'b' (same row), 'b' -> next row 'a'
+    const advanceBriochePass = useCallback((currentProject = null) => {
+        updateState(prev => {
+            const pass = prev.briochePass === 'b' ? 'b' : 'a';
+            return pass === 'a'
+                ? { ...prev, briochePass: 'b', lastUpdated: Date.now() }
+                : { ...prev, currentRow: prev.currentRow + 1, briochePass: 'a', lastUpdated: Date.now() };
+        }, currentProject);
+    }, [updateState]);
+
+    // Back one pass: 'b' -> 'a' (same row), 'a' -> previous row 'b'
+    const retreatBriochePass = useCallback((currentProject = null) => {
+        updateState(prev => {
+            const pass = prev.briochePass === 'b' ? 'b' : 'a';
+            if (pass === 'b') return { ...prev, briochePass: 'a', lastUpdated: Date.now() };
+            if (prev.currentRow <= 1) return prev;
+            return { ...prev, currentRow: prev.currentRow - 1, briochePass: 'b', lastUpdated: Date.now() };
+        }, currentProject);
     }, [updateState]);
 
     const updateStitchCount = useCallback((newCount) => {
@@ -142,11 +168,14 @@ export const useRowCounter = (projectId, componentId, stepIndex, step, isNotepad
 
     return {
         currentRow: rowState.currentRow,
+        briochePass: rowState.briochePass === 'b' ? 'b' : 'a',
         stitchCount: rowState.stitchCount,
         updateRow,
         updateStitchCount,
         resetCounter,
         incrementRow,
-        decrementRow
+        decrementRow,
+        advanceBriochePass,
+        retreatBriochePass
     };
 };
