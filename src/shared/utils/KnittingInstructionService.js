@@ -103,8 +103,9 @@ export const getStepType = (step, totalRows, duration) => {
         return 'completion_when_ready';
     }
 
-    // Cast-on, bind-off, and other single-action steps
-    if (totalRows === 1) {
+    // Cast-on, bind-off, and other single-action steps.
+    // Two-color brioche is never single-action: 1 row is still two passes (1a, 1b).
+    if (totalRows === 1 && !isTwoColorBrioche(step)) {
         return 'single_action';
     }
 
