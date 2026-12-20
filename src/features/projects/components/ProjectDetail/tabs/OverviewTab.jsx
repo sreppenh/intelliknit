@@ -5,6 +5,7 @@ import { getProjectStatus as getSharedProjectStatus } from '../../../../../share
 import IntelliKnitLogger from '../../../../../shared/utils/ConsoleLogging';
 import { getComponentState as getComponentStatusWithDisplay } from '../../../../../shared/utils/stepDisplayUtils';
 import StandardModal from '../../../../../shared/components/modals/StandardModal';
+import { isOnePieceProject, getPieceDisplayName } from '../../../../../shared/utils/onePieceUtils';
 import { getStepProgressState, PROGRESS_STATUS } from '../../../../../shared/utils/progressTracking';
 import { migrateOldCompletionFlags } from '../../../../../shared/utils/progressTracking';
 
@@ -28,6 +29,9 @@ const OverviewTab = (props) => {
         onDeleteProject,
         onShowEnhancedCreation
     } = extractOverviewTabProps(props);
+
+    // One-piece project (hat, cowl...): never say "component"
+    const isOnePiece = isOnePieceProject(project);
 
     // ✅ ADD THIS - Migrate old completion flags on mount
     React.useEffect(() => {
@@ -272,6 +276,11 @@ const OverviewTab = (props) => {
 
     // === SIMPLE COMPONENT PROGRESS DISPLAY ===
     const getProgressMessage = () => {
+        // One-piece project (hat, cowl...): talk about the pattern, not components
+        if (isOnePiece) {
+            if (totalComponents === 0) return "Ready to set up your pattern";
+            return completedComponents > 0 ? "Pattern complete" : "Pattern in progress";
+        }
         if (totalComponents === 0) {
             return "Ready to add your first component";
         }
@@ -287,7 +296,11 @@ const OverviewTab = (props) => {
                     <div>
                         <div className="text-4xl mb-3">✨</div>
                         <h3 className="font-semibold text-wool-700 mb-2">Ready to Begin</h3>
-                        <p className="text-wool-500 text-sm mb-4">Add your first component to start building your project</p>
+                        <p className="text-wool-500 text-sm mb-4">
+                            {isOnePiece
+                                ? 'Set up how your project begins to start your pattern'
+                                : 'Add your first component to start building your project'}
+                        </p>
                         <div className="space-y-3">
                             <button
                                 onClick={() => {
@@ -296,7 +309,7 @@ const OverviewTab = (props) => {
                                 }}
                                 className="btn-primary w-full"
                             >
-                                + Add Component
+                                {isOnePiece ? 'Set Up Pattern' : '+ Add Component'}
                             </button>
                             <button
                                 onClick={() => {
@@ -359,6 +372,7 @@ const OverviewTab = (props) => {
                                     <OverviewComponentCard
                                         key={component.id}
                                         component={component}
+                                        displayName={getPieceDisplayName(project, component)}
                                         status={getComponentStatus(component)}
                                         onClick={() => handleComponentClick(component)}
                                         projectId={project.id}  // ✅ ADD THIS
@@ -466,7 +480,7 @@ const OverviewTab = (props) => {
 };
 
 // === OVERVIEW COMPONENT CARD ===
-const OverviewComponentCard = ({ component, status, onClick, projectId }) => {
+const OverviewComponentCard = ({ component, displayName, status, onClick, projectId }) => {
     const getStatusConfig = () => {
         switch (status) {
             case 'currently_knitting':
@@ -519,7 +533,7 @@ const OverviewComponentCard = ({ component, status, onClick, projectId }) => {
                 <span className="text-2xl flex-shrink-0">{config.icon}</span>
                 <div className="flex-1 min-w-0 text-left">
                     <h3 className={`font-semibold ${config.textColor} text-base text-left`}>
-                        {component.name}
+                        {displayName || component.name}
                     </h3>
                     <div className="flex items-center gap-3 mt-1">
                         <span className={`text-sm ${config.textColor}`}>

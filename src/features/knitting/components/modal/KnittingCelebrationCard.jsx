@@ -1,6 +1,7 @@
 // src/features/knitting/components/modal/KnittingCelebrationCard.jsx
 import React from 'react';
 import { Trophy, Star, X, RotateCcw, Check } from 'lucide-react';
+import { getPieceDisplayName } from '../../../../shared/utils/onePieceUtils';
 
 const KnittingCelebrationCard = ({
     component,
@@ -79,7 +80,7 @@ const KnittingCelebrationCard = ({
                 <h3 className={`text-xl font-semibold ${themeColors.textSecondary} mb-6`}>
                     {isNotepad
                         ? `You finished your ${component?.name || 'swatch'}`
-                        : `You completed your ${component?.name}`
+                        : `You completed your ${getPieceDisplayName(project, component)}`
                     }
                 </h3>
 

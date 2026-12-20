@@ -10,6 +10,7 @@ import KnittingPrepCard from './KnittingPrepCard';
 import KnittingAssemblyCard from './KnittingAssemblyCard';
 import { useLocalStorage } from '../../../../shared/hooks/useLocalStorage';
 import KnittingCelebrationCard from './KnittingCelebrationCard';
+import { getPieceDisplayName } from '../../../../shared/utils/onePieceUtils';
 import KnittingGaugeCard from './KnittingGaugeCard';
 import { updateProjectGaugeFromMeasurement } from '../../../../shared/utils/gaugeUtils';
 import { StandardModal } from '../../../../shared/components/modals/StandardModal';
@@ -318,7 +319,7 @@ const KnittingStepModal = ({
             className="knitting-modal-content"
             allowBackdropClick={true}
             title={`Step ${stepIndex + 1} of ${totalSteps}`}
-            subtitle={component.name}
+            subtitle={getPieceDisplayName(project, component)}
         >
             {/* Fixed position navigation arrows - on top of everything */}
             {navigation.canGoLeft && (

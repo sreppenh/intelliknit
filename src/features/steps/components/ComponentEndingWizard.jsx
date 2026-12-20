@@ -13,8 +13,10 @@ const ComponentEndingWizard = ({
   onBack,
   onComplete,
   onNavigateToProject,
-  onGoToLanding
+  onGoToLanding,
+  isOnePiece = false // one-piece project: never say "component"
 }) => {
+  const pieceName = isOnePiece ? (projectName || component?.name) : component?.name;
   const [step, setStep] = useState(1);
   const [endingData, setEndingData] = useState({
     type: null,
@@ -473,8 +475,8 @@ const ComponentEndingWizard = ({
         <div className="min-h-screen bg-yarn-50">
           <div className="app-container bg-white min-h-screen shadow-lg">
             <PageHeader
-              title="Finish Component"
-              subtitle={`${component?.name || 'Component'} • ${currentStitches} stitches`}
+              title={isOnePiece ? `Finish ${pieceName}` : 'Finish Component'}
+              subtitle={`${pieceName || 'Component'} • ${currentStitches} stitches`}
               onBack={onBack}
               showCancelButton={true}
               onCancel={handleExitToComponentSteps}
@@ -488,7 +490,8 @@ const ComponentEndingWizard = ({
 
         <ComponentCompletionModal
           isOpen={showCompletionModal}
-          componentName={component?.name || 'this component'}
+          componentName={pieceName || 'this component'}
+          isOnePiece={isOnePiece}
           projectName={projectName}
           endingType={completedEndingStep?.type}
           currentStitches={currentStitches}
@@ -533,7 +536,7 @@ const ComponentEndingWizard = ({
                 className="w-full bg-yarn-600 text-white py-4 px-6 rounded-xl font-semibold text-lg hover:bg-yarn-700 disabled:bg-wool-400 disabled:cursor-not-allowed transition-colors shadow-sm flex items-center justify-center gap-2"
               >
                 <span className="text-xl">🏁</span>
-                Finish Component
+                {isOnePiece ? 'Finish Project' : 'Finish Component'}
               </button>
             </div>
           </div>
@@ -542,7 +545,8 @@ const ComponentEndingWizard = ({
 
       <ComponentCompletionModal
         isOpen={showCompletionModal}
-        componentName={component?.name || 'this component'}
+        componentName={pieceName || 'this component'}
+          isOnePiece={isOnePiece}
         projectName={projectName}
         endingType={completedEndingStep?.type}
         currentStitches={currentStitches}

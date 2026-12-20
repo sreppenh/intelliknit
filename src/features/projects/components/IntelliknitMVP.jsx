@@ -11,6 +11,7 @@ import Tracking from '../../knitting/components/Tracking';
 import StepWizard from '../../steps/components/StepWizard';
 import ManageSteps from '../../steps/components/ManageSteps';
 import ProjectTypeSelector from './ProjectTypeSelector';
+import SmartComponentCreation from './SmartComponentCreation';
 import { useAppNavigation } from '../../../shared/hooks/useAppNavigation';
 import { NotesProvider } from '../../../features/notes/hooks/useNotesContext';
 import NotesList from '../../../features/notes/components/NotesList';
@@ -101,8 +102,9 @@ const IntelliknitMVPContent = () => {
     }
   };
 
-  const handleProjectCreated = () => {
-    setCurrentView('project-detail');
+  const handleProjectCreated = ({ singlePiece } = {}) => {
+    // One-piece projects (hats, cowls...) go straight to setting up the pattern
+    setCurrentView(singlePiece ? 'one-piece-setup' : 'project-detail');
   };
 
   const handleOpenProject = (project) => {
@@ -206,6 +208,15 @@ const IntelliknitMVPContent = () => {
           onProjectCreated={handleProjectCreated}
           selectedProjectType={selectedProjectType}
           onExitToProjectList={projectCreationSource === 'project-list' ? handleExitProjectCreationToProjectList : handleBackToLanding}
+        />
+      );
+
+    case 'one-piece-setup':
+      return (
+        <SmartComponentCreation
+          onePiece={true}
+          onBack={() => setCurrentView('project-detail')}
+          onComponentCreated={() => handleManageSteps(0)}
         />
       );
 

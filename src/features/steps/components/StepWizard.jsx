@@ -13,6 +13,7 @@ import UnsavedChangesModal from '../../../shared/components/modals/UnsavedChange
 import DurationWizard from './DurationWizard';
 // import { useProjectsContext } from '../../projects/hooks/useProjectsContext';
 import { useActiveContext } from '../../../shared/hooks/useActiveContext';
+import { isOnePieceProject } from '../../../shared/utils/onePieceUtils';
 import WizardContextBar from './wizard-layout/WizardContextBar';
 import PageHeader from '../../../shared/components/PageHeader';
 import { calculateFinalStitchCount } from '../../../shared/utils/stitchCalculatorUtils';
@@ -486,6 +487,7 @@ const StepWizard = ({ componentIndex, onGoToLanding, editingStepIndex = null, ed
       <div className="p-6 bg-yarn-50 min-h-screen">
         {showPrepColorScreen ? (
           <PrepNoteColorScreen
+            isOnePiece={mode === 'project' && isOnePieceProject(currentProject)}
             wizardData={wizard.wizardData}
             updateWizardData={wizard.updateWizardData}
             component={wizard.component}

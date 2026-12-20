@@ -22,6 +22,7 @@ import ChecklistTab from './ProjectDetail/tabs/ChecklistTab';
 // Shared components
 import PageHeader from '../../../shared/components/PageHeader';
 import TabBar from '../../../shared/components/TabBar';
+import { isOnePieceProject, getOnePieceComponent } from '../../../shared/utils/onePieceUtils';
 
 // Modal components
 import CompleteProjectModal from './CompleteProjectModal';
@@ -61,6 +62,20 @@ const ProjectDetail = ({ initialTab, onBack, onViewComponent, onEditSteps, onMan
   if (!currentProject) {
     return <div>No project selected</div>;
   }
+
+  // One-piece projects (hats, cowls...): the "Components" tab is the "Pattern"
+  // tab and opens the steps directly - the hidden component is never shown
+  const isOnePiece = isOnePieceProject(currentProject);
+  const onePieceComponent = getOnePieceComponent(currentProject);
+  const onePieceComponentIndex = 0;
+
+  const handleTabChange = (tabId) => {
+    if (isOnePiece && tabId === 'components' && onePieceComponent) {
+      onManageSteps(onePieceComponentIndex);
+      return;
+    }
+    changeTab(tabId);
+  };
 
   // Calculate project stats
   const totalComponents = currentProject.components?.length || 0;
@@ -125,7 +140,16 @@ const ProjectDetail = ({ initialTab, onBack, onViewComponent, onEditSteps, onMan
     return (
       <SmartComponentCreation
         onBack={modalHandlers.hideEnhancedCreation}
-        onComponentCreated={componentActions.onEnhancedComponentCreated}
+        onePiece={isOnePiece && !onePieceComponent}
+        onComponentCreated={(newComponent) => {
+          if (isOnePiece && !onePieceComponent) {
+            // One-piece setup: no "component created" celebration, go to the pattern
+            modalHandlers.hideEnhancedCreation();
+            onManageSteps(onePieceComponentIndex);
+          } else {
+            componentActions.onEnhancedComponentCreated(newComponent);
+          }
+        }}
       />
     );
   }
@@ -166,11 +190,11 @@ const ProjectDetail = ({ initialTab, onBack, onViewComponent, onEditSteps, onMan
           <div className="tabs-row">
             <TabBar
               activeTab={currentTab}
-              onTabChange={changeTab}
+              onTabChange={handleTabChange}
               sticky={false} // Grid handles positioning
             >
               <TabBar.Tab id="overview" label="Overview" />
-              <TabBar.Tab id="components" label="Components" />
+              <TabBar.Tab id="components" label={isOnePiece ? 'Pattern' : 'Components'} />
               <TabBar.Tab id="details" label="Details" />
               <TabBar.Tab id="checklist" label="Checklist" />
             </TabBar>
@@ -208,7 +232,16 @@ const ProjectDetail = ({ initialTab, onBack, onViewComponent, onEditSteps, onMan
                   }}
                 />
               )}
-              {currentTab === 'components' && (
+              {currentTab === 'components' && isOnePiece && (
+                <OnePiecePatternTab
+                  project={currentProject}
+                  component={onePieceComponent}
+                  onSetUp={componentActions.showEnhancedCreation}
+                  onOpenPattern={() => onManageSteps(onePieceComponentIndex)}
+                  onStartKnitting={() => onStartKnitting(onePieceComponentIndex)}
+                />
+              )}
+              {currentTab === 'components' && !isOnePiece && (
                 <ComponentsTab
                   project={currentProject}
                   sortedComponents={getSortedComponentsWithFinishing()}
@@ -340,6 +373,46 @@ const ProjectDetail = ({ initialTab, onBack, onViewComponent, onEditSteps, onMan
           scroll-behavior: smooth;
         }
       `}</style>
+    </div>
+  );
+};
+
+/**
+ * Pattern tab for one-piece projects. Shown when returning to the project page;
+ * tapping the Pattern tab itself opens the steps directly.
+ */
+const OnePiecePatternTab = ({ project, component, onSetUp, onOpenPattern, onStartKnitting }) => {
+  if (!component) {
+    return (
+      <div className="p-6 text-center">
+        <div className="text-4xl mb-3">🧶</div>
+        <h3 className="font-semibold text-wool-700 mb-2">Ready to Begin</h3>
+        <p className="text-wool-500 text-sm mb-4">Set up how your {project.name} begins, then add your pattern steps</p>
+        <button onClick={onSetUp} className="btn-primary w-full">
+          Set Up Pattern
+        </button>
+      </div>
+    );
+  }
+
+  const stepCount = component.steps?.length || 0;
+  return (
+    <div className="p-6 stack-lg">
+      <div className="text-center">
+        <div className="text-4xl mb-3">🧶</div>
+        <h3 className="font-semibold text-wool-700 mb-1">{project.name} Pattern</h3>
+        <p className="text-wool-500 text-sm">{stepCount} {stepCount === 1 ? 'step' : 'steps'}</p>
+      </div>
+      <div className="flex gap-3">
+        <button onClick={onOpenPattern} className="flex-1 btn-secondary">
+          📋 View Pattern
+        </button>
+        {stepCount > 0 && (
+          <button onClick={onStartKnitting} className="flex-1 btn-primary">
+            🧶 Start Knitting
+          </button>
+        )}
+      </div>
     </div>
   );
 };

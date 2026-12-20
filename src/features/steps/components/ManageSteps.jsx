@@ -6,6 +6,7 @@ import StepWizard from './StepWizard';
 import ComponentEndingWizard from './ComponentEndingWizard';
 import PageHeader from '../../../shared/components/PageHeader';
 import TabBar from '../../../shared/components/TabBar';
+import { isOnePieceProject, getPieceDisplayName } from '../../../shared/utils/onePieceUtils';
 import StepsList from '../../projects/components/ManageSteps/StepsList';
 import EditPatternModal from './edit/EditPatternModal';
 import EditStepRouter from './edit/EditStepRouter';
@@ -117,6 +118,23 @@ const ManageSteps = ({ componentIndex, onBack, onStartKnitting, onGoToLanding, o
 
   const component = currentProject.components[componentIndex];
 
+  // One-piece project (hat, cowl...): show the project, never "the component"
+  const isOnePiece = mode === 'project' && isOnePieceProject(currentProject);
+  const pieceName = getPieceDisplayName(currentProject, component);
+
+  // Turn a one-piece project into a normal multi-piece project
+  const handleAddAnotherPiece = () => {
+    dispatch({
+      type: 'UPDATE_PROJECT',
+      payload: { ...currentProject, singlePiece: false }
+    });
+    if (onChangeTab) {
+      onChangeTab('components');
+    } else {
+      onBack();
+    }
+  };
+
   const getComponentStatus = () => {
     return getComponentStatusWithDisplay(component, currentProject.id);
   };
@@ -162,6 +180,8 @@ const ManageSteps = ({ componentIndex, onBack, onStartKnitting, onGoToLanding, o
 
   // ===== TAB NAVIGATION =====
   const handleTabChange = (tabId) => {
+    // One-piece project: this screen IS the Pattern tab, so stay here
+    if (isOnePiece && tabId === 'components') return;
     // All tab changes should navigate back to ProjectDetail with the selected tab
     // This includes "components" - user wants to see the component list, not stay in ManageSteps
     if (onChangeTab) {
@@ -379,7 +399,7 @@ const ManageSteps = ({ componentIndex, onBack, onStartKnitting, onGoToLanding, o
 
     // First step cannot be deleted
     if (stepIndex === 0) {
-      alert('The first step cannot be deleted as it defines how the component begins.');
+      alert(`The first step cannot be deleted as it defines how the ${isOnePiece ? 'project' : 'component'} begins.`);
       setOpenMenuId(null);
       return;
     }
@@ -651,6 +671,7 @@ const ManageSteps = ({ componentIndex, onBack, onStartKnitting, onGoToLanding, o
         onComplete={handleEndingComplete}
         onNavigateToProject={handleNavigateToProject}
         onGoToLanding={onGoToLanding}
+        isOnePiece={isOnePiece}
       />
     );
   }
@@ -688,7 +709,7 @@ const ManageSteps = ({ componentIndex, onBack, onStartKnitting, onGoToLanding, o
         {/* Project Tabs */}
         <TabBar currentTab="components" onTabChange={handleTabChange}>
           <TabBar.Tab id="overview" label="Overview" />
-          <TabBar.Tab id="components" label="Components" />
+          <TabBar.Tab id="components" label={isOnePiece ? 'Pattern' : 'Components'} />
           <TabBar.Tab id="details" label="Details" />
           <TabBar.Tab id="checklist" label="Checklist" />
         </TabBar>
@@ -699,10 +720,12 @@ const ManageSteps = ({ componentIndex, onBack, onStartKnitting, onGoToLanding, o
             <span className="text-2xl flex-shrink-0">{getStatusIcon(componentStatus.status)}</span>
             <div className="flex-1">
               <p className="text-lg font-medium">
-                {`${component.name} - ${componentStatus.display.replace(/^[^\w\s]+\s*/, '')}`}
+                {`${pieceName} - ${componentStatus.display.replace(/^[^\w\s]+\s*/, '')}`}
               </p>
               <p className="text-xs mt-1">
-                {`${currentProject?.name} • Managing ${component.steps.length} steps`}
+                {isOnePiece
+                  ? `Managing ${component.steps.length} steps`
+                  : `${currentProject?.name} • Managing ${component.steps.length} steps`}
               </p>
             </div>
           </div>
@@ -711,7 +734,7 @@ const ManageSteps = ({ componentIndex, onBack, onStartKnitting, onGoToLanding, o
         <div className="px-6 pb-6 pt-3 bg-yarn-50 stack-lg">
           <StepsList
             component={component}
-            componentName={component.name}
+            componentName={pieceName}
             editableStepIndex={editableStepIndex}
             isComponentFinished={isComponentFinished}
             openMenuId={openMenuId}
@@ -770,6 +793,18 @@ const ManageSteps = ({ componentIndex, onBack, onStartKnitting, onGoToLanding, o
             </div>
           )}
         </div>
+
+        {/* One-piece project: way out to a multi-piece project */}
+        {isOnePiece && (
+          <div className="px-6 pb-6 text-center">
+            <button
+              onClick={handleAddAnotherPiece}
+              className="text-sm text-sage-600 hover:text-sage-700 font-medium underline"
+            >
+              + Add another piece (like a separate brim)
+            </button>
+          </div>
+        )}
 
         {/* ===== MODALS & OVERLAYS ===== */}
 
