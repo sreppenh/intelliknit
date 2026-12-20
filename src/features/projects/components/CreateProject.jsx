@@ -4,6 +4,7 @@ import UnsavedChangesModal from '../../../shared/components/modals/UnsavedChange
 import PageHeader from '../../../shared/components/PageHeader';
 import SegmentedControl from '../../../shared/components/SegmentedControl';
 import IncrementInput from '../../../shared/components/IncrementInput';
+import { defaultsToOnePiece } from '../../../shared/utils/onePieceUtils';
 
 const CreateProject = ({ onBack, onProjectCreated, selectedProjectType, onExitToProjectList, onGoToLanding }) => {
   const { dispatch } = useProjectsContext();
@@ -12,7 +13,8 @@ const CreateProject = ({ onBack, onProjectCreated, selectedProjectType, onExitTo
     size: '',
     defaultUnits: 'inches',
     construction: 'flat',
-    colorCount: 2  // ✅ NEW: Default to 2 colors
+    colorCount: 2,  // ✅ NEW: Default to 2 colors
+    singlePiece: defaultsToOnePiece(selectedProjectType) // hats, cowls... default to one piece
   });
 
   // Check if user has entered any data (unsaved data)
@@ -64,6 +66,7 @@ const CreateProject = ({ onBack, onProjectCreated, selectedProjectType, onExitTo
       colorCount: projectData.colorCount,  // ✅ NEW: Include color count
       colorMapping: {},  // ✅ NEW: Empty color mapping to start
       projectType: selectedProjectType,
+      singlePiece: projectData.singlePiece,
       // Set empty defaults for additional details (can be added later)
       source: '',
       recipient: '',
@@ -79,7 +82,7 @@ const CreateProject = ({ onBack, onProjectCreated, selectedProjectType, onExitTo
     };
 
     dispatch({ type: 'CREATE_PROJECT', payload: newProject });
-    onProjectCreated();
+    onProjectCreated({ singlePiece: projectData.singlePiece });
   };
 
   return (
@@ -166,6 +169,24 @@ const CreateProject = ({ onBack, onProjectCreated, selectedProjectType, onExitTo
             value={projectData.construction}
             onChange={(value) => handleInputChange('construction', value)}
           />
+
+          {/* One piece or several pieces */}
+          <div>
+            <SegmentedControl
+              label="Is this knit in one piece?"
+              value={projectData.singlePiece ? 'yes' : 'no'}
+              onChange={(value) => handleInputChange('singlePiece', value === 'yes')}
+              options={[
+                { value: 'yes', label: 'One piece' },
+                { value: 'no', label: 'Several pieces' }
+              ]}
+            />
+            <div className="form-help">
+              {projectData.singlePiece
+                ? 'Go straight to your pattern. You can add another piece later.'
+                : 'Break the project into pieces like body, sleeves and collar.'}
+            </div>
+          </div>
 
           {/* Compact Pro Tip */}
           <div className="bg-yarn-100 border-2 border-yarn-200 rounded-xl p-3">

@@ -130,6 +130,7 @@ export const projectsReducer = (state, action) => {
         defaultUnits: action.payload.defaultUnits || 'inches',
         construction: action.payload.construction || 'flat', // ADD THIS LINE
         projectType: action.payload.projectType || 'other', // NEW LINE
+        singlePiece: action.payload.singlePiece === true, // one-piece project (hat, cowl...)
         components: [],
         currentComponent: 0,
         colorCount: action.payload.colorCount || 2,        // ✅ ADD THIS

@@ -8,6 +8,8 @@ import { isLengthBasedStep } from '../../../shared/utils/gaugeUtils';
 import { getPrepCardColorInfo } from '../../../shared/utils/prepCardUtils';
 import { UnifiedPrepDisplay } from '../../../shared/components/PrepStepSystem';
 import StandardModal from '../../../shared/components/modals/StandardModal';
+import CompleteProjectModal from '../../projects/components/CompleteProjectModal';
+import { isOnePieceProject, getPieceDisplayName } from '../../../shared/utils/onePieceUtils';
 
 // ✅ NEW: Import progress tracking utilities
 import {
@@ -24,6 +26,7 @@ import {
 
 const Tracking = ({ onBack, onEditSteps, onGoToLanding, initialStepIndex }) => {
   const { currentProject, activeComponentIndex, dispatch } = useProjectsContext();
+  const [showCompleteProjectModal, setShowCompleteProjectModal] = useState(false);
   const [localActiveIndex, setLocalActiveIndex] = useState(activeComponentIndex || 0);
   const [selectedStepIndex, setSelectedStepIndex] = useState(null);
   const [showStepModal, setShowStepModal] = useState(false);
@@ -312,7 +315,8 @@ const Tracking = ({ onBack, onEditSteps, onGoToLanding, initialStepIndex }) => {
           onCancel={onBack}
         />
 
-        {/* Component Tabs */}
+        {/* Component Tabs (hidden for one-piece projects: there's only the project) */}
+        {!isOnePieceProject(currentProject) && (
         <div className="bg-white border-b border-gray-200 px-4 py-2">
           <div className="flex gap-2 overflow-x-auto pb-2">
             {currentProject.components.map((component, index) => (
@@ -329,11 +333,12 @@ const Tracking = ({ onBack, onEditSteps, onGoToLanding, initialStepIndex }) => {
             ))}
           </div>
         </div>
+        )}
 
         {/* ✅ UPDATED: Progress Overview using new stats */}
         <div className="p-6 pb-3 bg-yarn-50">
           <h2 className="text-lg font-semibold text-gray-800 mb-2 text-left">
-            {activeComponent.name}
+            {getPieceDisplayName(currentProject, activeComponent)}
           </h2>
           <div className="flex justify-between text-sm text-gray-600 mb-2">
             <span>
@@ -530,11 +535,34 @@ const Tracking = ({ onBack, onEditSteps, onGoToLanding, initialStepIndex }) => {
           {activeComponent.steps.length > 0 && progressStats.isComplete && (
             <div className="mt-6 p-6 bg-sage-50 border-2 border-sage-200 rounded-xl text-center">
               <div className="text-4xl mb-2">🎉</div>
-              <h3 className="text-lg font-semibold text-sage-800 mb-1">Component Complete!</h3>
+              <h3 className="text-lg font-semibold text-sage-800 mb-1">
+                {isOnePieceProject(currentProject) ? 'All Steps Complete!' : 'Component Complete!'}
+              </h3>
               <p className="text-sage-600 text-sm">
-                Great job finishing {activeComponent.name}!
+                Great job finishing {getPieceDisplayName(currentProject, activeComponent)}!
               </p>
+              {/* One-piece project: finishing the pattern finishes the project, so offer it */}
+              {isOnePieceProject(currentProject) && !currentProject.completed && (
+                <button
+                  onClick={() => setShowCompleteProjectModal(true)}
+                  className="btn-primary w-full mt-4"
+                >
+                  🏆 Mark Project Complete
+                </button>
+              )}
             </div>
+          )}
+
+          {showCompleteProjectModal && (
+            <CompleteProjectModal
+              projectName={currentProject.name}
+              onClose={() => setShowCompleteProjectModal(false)}
+              onComplete={() => {
+                dispatch({ type: 'COMPLETE_PROJECT' });
+                setShowCompleteProjectModal(false);
+                onBack();
+              }}
+            />
           )}
         </div>
 

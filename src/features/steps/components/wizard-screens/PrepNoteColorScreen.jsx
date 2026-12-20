@@ -12,7 +12,8 @@ const PrepNoteColorScreen = ({
     onContinue,
     onBack,
     onCancel,
-    onFinishComponent
+    onFinishComponent,
+    isOnePiece = false // one-piece project (hat, cowl...): never say "component"
 }) => {
     const { yarns } = useYarnManager();
     const [prepNote, setPrepNote] = useState(wizardData.prepNote || '');
@@ -229,7 +230,7 @@ const PrepNoteColorScreen = ({
                     className="w-full btn-secondary flex items-center justify-center gap-2"
                 >
                     <span className="text-lg">🏁</span>
-                    <span>Finish Component</span>
+                    <span>{isOnePiece ? 'Finish Project' : 'Finish Component'}</span>
                 </button>
             </div>
 

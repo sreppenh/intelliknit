@@ -10,6 +10,7 @@ const ComponentCompletionModal = ({
     currentStitches,
     onViewComponent,
     onViewProject,
+    isOnePiece = false, // one-piece project: talk about the project, not a component
     onClose
 }) => {
     // Get content based on ending type
@@ -73,7 +74,7 @@ const ComponentCompletionModal = ({
             </div>
 
             <div className="text-center mb-6">
-                <p className="text-wool-600 font-medium">Component ending configured successfully!</p>
+                <p className="text-wool-600 font-medium">{isOnePiece ? 'Ending' : 'Component ending'} configured successfully!</p>
             </div>
 
             {/* Custom navigation buttons */}
@@ -85,7 +86,7 @@ const ComponentCompletionModal = ({
                 >
                     <span className="text-lg">👁️</span>
                     <div className="text-left">
-                        <div className="font-semibold">View {componentName}</div>
+                        <div className="font-semibold">{isOnePiece ? 'View Pattern' : `View ${componentName}`}</div>
                         <div className="text-sm opacity-75">Review all pattern steps</div>
                     </div>
                 </button>
@@ -96,7 +97,7 @@ const ComponentCompletionModal = ({
                 >
                     <span className="text-lg">🏠</span>
                     <div className="text-left">
-                        <div className="font-semibold">View {projectName}</div>
+                        <div className="font-semibold">{isOnePiece ? 'Project Overview' : `View ${projectName}`}</div>
                         <div className="text-sm opacity-75">Return to project overview</div>
                     </div>
                 </button>

@@ -15,15 +15,20 @@ import {
   getCustomInitMethodsArray  // Add this
 } from '../../../shared/utils/constants';
 
-const SmartComponentCreation = ({ onBack, onComponentCreated }) => {
+// onePiece: setting up a one-piece project (hat, cowl...). The component is
+// named after the project and uses its construction, so those questions are
+// hidden and nothing on screen says "component".
+const SmartComponentCreation = ({ onBack, onComponentCreated, onePiece = false }) => {
   const { dispatch } = useProjectsContext();
   const { currentProject } = useProjectsContext(); // ← ADD this line
   const { yarns } = useYarnManager();
 
   const [screen, setScreen] = useState(1);
+  const pieceName = onePiece ? (currentProject?.name || 'project') : null;
+  const pieceWord = onePiece ? 'project' : 'component';
   // Keep your existing useState exactly as it is:
   const [componentData, setComponentData] = useState({
-    name: '',
+    name: onePiece ? (currentProject?.name || '') : '',
     setupNotes: '',
     construction: null,       // ← Keep as null
     startType: null,
@@ -226,13 +231,13 @@ const SmartComponentCreation = ({ onBack, onComponentCreated }) => {
                 ←
               </button>
               <div className="flex-1 min-w-0">
-                <h1 className="text-lg font-semibold">Add Component</h1>
-                <p className="text-sage-100 text-sm">{screen === 1 ? 'Component Identity & Setup' : 'Method & Configuration'}</p>
+                <h1 className="text-lg font-semibold">{onePiece ? `Set Up ${pieceName}` : 'Add Component'}</h1>
+                <p className="text-sage-100 text-sm">{screen === 1 ? (onePiece ? 'Setup' : 'Component Identity & Setup') : 'Method & Configuration'}</p>
               </div>
               <button
                 onClick={handleXButtonClick}
                 className="text-white text-xl hover:bg-white hover:bg-opacity-20 rounded-full w-10 h-10 flex items-center justify-center transition-colors"
-                title="Exit Component Creation"
+                title={onePiece ? 'Exit Setup' : 'Exit Component Creation'}
               >
                 ✕
               </button>
@@ -245,19 +250,21 @@ const SmartComponentCreation = ({ onBack, onComponentCreated }) => {
           <div className="p-6 bg-yarn-50 space-y-6 relative">
 
             {/* Page Title */}
-            <h1 className="page-title">Create Component</h1>
+            <h1 className="page-title">{onePiece ? `Set Up ${pieceName}` : 'Create Component'}</h1>
 
-            {/* Component Name */}
-            <div>
-              <label className="form-label">Component Name</label>
-              <input
-                type="text"
-                value={componentData.name}
-                onChange={(e) => setComponentData(prev => ({ ...prev, name: e.target.value }))}
-                placeholder="e.g., Left Sleeve, Back Panel, Collar"
-                className="input-field-lg"
-              />
-            </div>
+            {/* Component Name (one-piece projects use the project name) */}
+            {!onePiece && (
+              <div>
+                <label className="form-label">Component Name</label>
+                <input
+                  type="text"
+                  value={componentData.name}
+                  onChange={(e) => setComponentData(prev => ({ ...prev, name: e.target.value }))}
+                  placeholder="e.g., Left Sleeve, Back Panel, Collar"
+                  className="input-field-lg"
+                />
+              </div>
+            )}
 
             {/* Setup Notes */}
             <div>
@@ -273,18 +280,20 @@ const SmartComponentCreation = ({ onBack, onComponentCreated }) => {
               />
             </div>
 
-            {/* Construction Selection */}
-            <SegmentedControl.Construction
-              value={componentData.construction}
-              onChange={(value) => setComponentData(prev => ({ ...prev, construction: value }))}
-            />
+            {/* Construction Selection (one-piece projects use the project's) */}
+            {!onePiece && (
+              <SegmentedControl.Construction
+                value={componentData.construction}
+                onChange={(value) => setComponentData(prev => ({ ...prev, construction: value }))}
+              />
+            )}
 
             {/* Color Mode - Only if multi-color project */}
             {currentProject?.colorCount > 1 && (
               <div>
                 <label className="form-label">How Many Colors?</label>
                 <p className="text-xs text-wool-600 mb-2 text-left">
-                  Does this component use one color or multiple colors?
+                  Does this {pieceWord} use one color or multiple colors?
                 </p>
                 <div className="segmented-control">
                   <div className="grid grid-cols-2 gap-1">
@@ -391,7 +400,7 @@ const SmartComponentCreation = ({ onBack, onComponentCreated }) => {
           <div className="p-6 bg-yarn-50 space-y-6">
             <h1 className="page-title">Default Color Pattern</h1>
             <p className="text-wool-600 text-center mb-6">
-              Set the default way colors are used throughout this component. You can override this for individual steps.
+              Set the default way colors are used throughout this {pieceWord}. You can override this for individual steps.
             </p>
 
             {/* Color Pattern Selection */}
@@ -871,7 +880,7 @@ const SmartComponentCreation = ({ onBack, onComponentCreated }) => {
             {/* How Does It Start - Always visible first */}
             <div>
               <h2 className="content-header-primary">How Does It Start</h2>
-              <p className="content-subheader">Choose how this component begins</p>
+              <p className="content-subheader">Choose how this {pieceWord} begins</p>
 
               <div className="grid grid-cols-2 gap-3 mt-4">
                 {[
@@ -1108,7 +1117,7 @@ const SmartComponentCreation = ({ onBack, onComponentCreated }) => {
                         style={{ flexGrow: 2 }}
                       >
                         <span className="text-lg">🧶</span>
-                        Create Component
+                        {onePiece ? 'Start Pattern' : 'Create Component'}
                       </button>
                     </div>
                   </div>

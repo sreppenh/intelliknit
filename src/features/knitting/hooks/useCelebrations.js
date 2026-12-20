@@ -14,7 +14,7 @@ export const useCelebrations = () => {
         } else if (percentage === 75) {
             showToast("Almost finished! So close!", "⭐");
         } else if (percentage === 100) {
-            showToast("Component complete! Amazing work!", "🎉");
+            showToast("All steps complete! Amazing work!", "🎉");
         }
 
         // Visual feedback for completion
